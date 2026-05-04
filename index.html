@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#0b0f19">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <title>🪐 Planet Pop.io</title>
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;700;900&family=Fredoka+One&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-deep: #0b0f19; --bg-mid: #151b2e; --bg-light: #1e2749;
+            --primary: #ff6b81; --secondary: #70a1ff; --accent: #ffd32a;
+            --success: #2ed573; --warning: #ffa502; --danger: #ff4757;
+            --glass: rgba(255,255,255,0.08); --glass-border: rgba(255,255,255,0.18);
+            --text-main: #ffffff; --text-sec: #a4b0be; --text-muted: #747d8c;
+            --shadow-soft: 0 8px 32px rgba(0,0,0,0.45); --shadow-btn: 0 6px 0 rgba(0,0,0,0.25);
+            --radius-lg: 24px; --radius-md: 16px; --radius-sm: 10px;
+            --font-main: 'Nunito', sans-serif; --font-title: 'Fredoka One', cursive;
+        }
+        *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; touch-action: none; }
+        html, body { width: 100%; height: 100%; overflow: hidden; background: var(--bg-deep); color: var(--text-main); font-family: var(--font-main); position: fixed; }
+        canvas { display: block; position: absolute; top: 0; left: 0; z-index: 1; touch-action: none; }
+        
+        #ui-layer { position: absolute; inset: 0; z-index: 10; pointer-events: none; display: flex; flex-direction: column; }
+        #ui-layer > * { pointer-events: auto; }
+        .hidden { display: none !important; }
+        
+        .glass-panel {
+            background: var(--glass); backdrop-filter: blur(16px); border: 2px solid var(--glass-border);
+            border-radius: var(--radius-lg); padding: 24px; box-shadow: var(--shadow-soft);
+            width: min(92%, 440px); max-height: 85vh; overflow-y: auto;
+            animation: popIn 0.45s cubic-bezier(0.175,0.885,0.32,1.275) forwards;
+        }
+        @keyframes popIn { from { opacity:0; transform:scale(0.92) translateY(15px); } to { opacity:1; transform:scale(1) translateY(0); } }
+        @keyframes float { 0%,100% { transform:translateY(0); } 50% { transform:translateY(-6px); } }
+        @keyframes chatPop { from { opacity:0; transform:translateX(-10px); } to { opacity:1; transform:translateX(0); } }
+        @keyframes toastIn { from { opacity:0; transform:translateY(-15px) scale(0.95); } to { opacity:1; transform:translateY(0) scale(1); } }
+        @keyframes toastOut { to { opacity:0; transform:translateY(-15px) scale(0.95); } }
+
+        #main-menu { position:absolute; inset:0; background:radial-gradient(circle at 50% 30%, var(--bg-light) 0%, var(--bg-deep) 70%); display:flex; flex-direction:column; justify-content:center; align-items:center; gap:18px; padding: 20px; }
+        .menu-title { font-family:var(--font-title); font-size:clamp(36px,8vw,72px); background:linear-gradient(135deg,#fff 0%,var(--accent) 40%,var(--primary) 100%); -webkit-background-clip:text; background-clip:text; color:transparent; text-shadow:0 6px 18px rgba(255,107,129,0.25); animation:float 4s ease-in-out infinite; text-align: center; }
+        .menu-subtitle { font-size:16px; color:var(--text-sec); margin-bottom:8px; text-align:center; max-width:300px; }
+        .input-group { position:relative; margin-bottom:14px; width:100%; }
+        .input-group input { width:100%; padding:14px 16px; background:rgba(255,255,255,0.92); border:2px solid transparent; border-radius:var(--radius-md); font-size:18px; font-weight:700; color:#2f3542; box-shadow:inset 0 2px 6px rgba(0,0,0,0.08); transition:0.15s; }
+        .input-group input:focus { outline:none; border-color:var(--secondary); box-shadow:0 0 0 3px rgba(112,161,255,0.25); }
+        .input-group label { position:absolute; left:16px; top:50%; transform:translateY(-50%); color:var(--text-muted); font-weight:600; pointer-events:none; transition:0.2s; background:transparent; padding:0 4px; }
+        .input-group input:focus + label, .input-group input:not(:placeholder-shown) + label { top:-10px; font-size:12px; color:var(--secondary); background:var(--bg-deep); border-radius:4px; }
+        .btn { width:100%; padding:16px; border:none; border-radius:var(--radius-md); font-family:var(--font-title); font-size:20px; color:white; cursor:pointer; position:relative; overflow:hidden; transition:transform 0.1s, box-shadow 0.1s, filter 0.2s; }
+        .btn:hover { filter:brightness(1.08); }
+        .btn:active { transform:translateY(4px); box-shadow:0 2px 0 rgba(0,0,0,0.25)!important; }
+        .btn-primary { background:linear-gradient(135deg,var(--primary),#ff4757); box-shadow:var(--shadow-btn),0 10px 20px rgba(255,71,87,0.25); }
+        .btn-shop { background:linear-gradient(135deg,var(--accent),#e6b800); box-shadow:var(--shadow-btn),0 10px 20px rgba(255,211,42,0.25); margin-top:10px; color:#2f3542; }
+        .skin-selector { display:flex; justify-content:center; gap:12px; margin:12px 0; flex-wrap:wrap; }
+        .skin-btn { width:48px; height:48px; border-radius:50%; border:3px solid transparent; cursor:pointer; transition:0.2s; box-shadow:0 4px 12px rgba(0,0,0,0.3); display:flex; align-items:center; justify-content:center; }
+        .skin-btn:hover { transform:scale(1.15); }
+        .skin-btn.active { border-color:#fff; transform:scale(1.2); box-shadow:0 0 18px rgba(255,255,255,0.4); }
+        .skin-btn.locked { opacity:0.45; filter:grayscale(1); cursor:not-allowed; }
+        .balance-display { text-align:center; font-size:18px; font-weight:800; color:var(--accent); margin-top:6px; display:flex; align-items:center; justify-content:center; gap:6px; }
+
+        #hud { position:absolute; top:16px; left:16px; display:none; flex-direction:column; gap:10px; }
+        .hud-card { background:var(--glass); backdrop-filter:blur(12px); border:1px solid var(--glass-border); border-radius:var(--radius-md); padding:10px 16px; font-weight:800; font-size:18px; box-shadow:var(--shadow-soft); display:flex; align-items:center; gap:10px; }
+        
+        #ab-bar { position:absolute; bottom:max(20px, env(safe-area-inset-bottom)); left:50%; transform:translateX(-50%); display:none; gap:14px; background:rgba(0,0,0,0.65); padding:12px; border-radius:16px; backdrop-filter:blur(10px); border:1px solid var(--glass-border); }
+        .ab-slot { width:56px; height:56px; border-radius:14px; background:rgba(255,255,255,0.08); border:2px solid rgba(255,255,255,0.2); display:flex; flex-direction:column; align-items:center; justify-content:center; position:relative; cursor:pointer; transition:0.2s; }
+        .ab-slot:hover { background:rgba(255,255,255,0.15); }
+        .ab-slot .key { position:absolute; top:-8px; right:-8px; background:#2f3542; color:white; font-size:11px; padding:2px 6px; border-radius:5px; font-weight:800; border:1px solid rgba(255,255,255,0.2); }
+        .ab-slot .icon { font-size:22px; filter:drop-shadow(0 2px 2px rgba(0,0,0,0.3)); }
+        .ab-slot .cd-overlay { position:absolute; inset:0; background:rgba(0,0,0,0.75); border-radius:12px; display:flex; align-items:center; justify-content:center; font-size:13px; font-weight:800; color:var(--accent); }
+        .ab-slot.ready { border-color:var(--success); box-shadow:0 0 10px rgba(46,213,115,0.4); }
+        .ab-slot.active { border-color:var(--accent); box-shadow:0 0 14px rgba(255,211,42,0.5); animation:pulse 1.5s infinite; }
+        @keyframes pulse { 0%,100% { transform:scale(1); } 50% { transform:scale(1.05); } }
+
+        #mini { position:absolute; bottom:16px; right:16px; width:150px; height:150px; background:rgba(11,15,25,0.8); border:2px solid var(--glass-border); border-radius:var(--radius-md); overflow:hidden; box-shadow:var(--shadow-soft); }
+        #mini canvas { width:100%; height:100%; }
+
+        #leaderboard { position:absolute; top:16px; right:16px; width:200px; background:var(--glass); backdrop-filter:blur(12px); border:1px solid var(--glass-border); border-radius:var(--radius-md); padding:12px; box-shadow:var(--shadow-soft); display:none; }
+        #leaderboard h3 { font-size:16px; margin-bottom:8px; text-align:center; border-bottom:1px solid rgba(255,255,255,0.15); padding-bottom:6px; }
+        .lb-item { display:flex; justify-content:space-between; align-items:center; padding:5px 0; font-size:14px; font-weight:600; }
+        .lb-item.me { color:var(--accent); font-weight:800; background:rgba(255,211,42,0.1); border-radius:6px; padding:4px 6px; }
+
+        #chat-container { position:absolute; bottom:16px; left:16px; width:320px; max-height:260px; display:none; flex-direction:column; gap:8px; }
+        #chat-messages { flex:1; overflow-y:auto; padding-right:6px; display:flex; flex-direction:column; gap:6px; }
+        .chat-msg { background:rgba(0,0,0,0.45); padding:7px 11px; border-radius:10px; font-size:13px; line-height:1.45; animation:chatPop 0.2s ease-out; word-break:break-word; border-left:3px solid transparent; }
+        .chat-msg.system { color:var(--warning); font-style:italic; background:rgba(255,165,2,0.12); border-left-color:var(--warning); }
+        .chat-msg.error { color:var(--danger); background:rgba(255,71,87,0.12); border-left-color:var(--danger); }
+        .chat-msg.success { color:var(--success); background:rgba(46,213,115,0.12); border-left-color:var(--success); }
+        #chat-input-wrap { display:flex; gap:6px; background:rgba(0,0,0,0.55); padding:6px; border-radius:14px; border:1px solid var(--glass-border); }
+        #chat-input { flex:1; background:transparent; border:none; color:white; font-size:14px; padding:5px 8px; outline:none; }
+        #chat-send { background:var(--secondary); border:none; border-radius:10px; padding:6px 14px; font-weight:800; cursor:pointer; color:white; }
+
+        .modal-overlay { position:fixed; inset:0; background:rgba(0,0,0,0.75); backdrop-filter:blur(6px); display:none; justify-content:center; align-items:center; z-index:100; padding:20px; }
+        .modal-content { background:var(--bg-light); border:2px solid var(--glass-border); border-radius:var(--radius-lg); width:100%; max-width:520px; max-height:85vh; overflow:hidden; box-shadow:0 20px 60px rgba(0,0,0,0.6); animation:popIn 0.35s; }
+        .modal-header { padding:18px 22px; border-bottom:1px solid rgba(255,255,255,0.1); display:flex; justify-content:space-between; align-items:center; }
+        .close-btn { background:rgba(255,255,255,0.1); border:none; color:white; width:38px; height:38px; border-radius:50%; cursor:pointer; font-size:20px; display:flex; align-items:center; justify-content:center; transition:0.2s; }
+        .close-btn:hover { background:rgba(255,255,255,0.2); transform:rotate(90deg); }
+        .shop-grid { padding:20px; overflow-y:auto; max-height:60vh; display:grid; grid-template-columns:repeat(auto-fill,minmax(140px,1fr)); gap:16px; }
+        .shop-item { background:rgba(255,255,255,0.06); border-radius:var(--radius-md); padding:14px; text-align:center; transition:0.2s; border:2px solid transparent; }
+        .shop-item:hover { background:rgba(255,255,255,0.1); transform:translateY(-4px); }
+        .shop-item.owned { border-color:var(--success); opacity:0.85; }
+        .shop-item .preview { width:60px; height:60px; border-radius:50%; margin:0 auto 10px; box-shadow:0 6px 16px rgba(0,0,0,0.4); position:relative; overflow:hidden; }
+        .shop-item .name { font-weight:700; margin-bottom:5px; font-size:15px; }
+        .shop-item .price { color:var(--accent); font-weight:800; font-size:16px; margin-bottom:10px; }
+        .buy-btn { width:100%; padding:9px; border:none; border-radius:10px; background:var(--success); color:white; font-weight:800; cursor:pointer; transition:0.1s; box-shadow:0 4px 0 var(--success-dark); }
+        .buy-btn:active { transform:translateY(4px); box-shadow:none; }
+        .buy-btn:disabled { background:#555; box-shadow:none; cursor:not-allowed; }
+
+        #toast-container { position:fixed; top:20px; left:50%; transform:translateX(-50%); z-index:200; display:flex; flex-direction:column; gap:10px; pointer-events:none; width:90%; max-width:400px; }
+        .toast { background:var(--bg-light); border:1px solid var(--glass-border); padding:12px 18px; border-radius:50px; font-weight:700; font-size:15px; color:white; box-shadow:0 8px 24px rgba(0,0,0,0.4); animation:toastIn 0.3s ease-out, toastOut 0.3s ease-in 2.7s forwards; display:flex; align-items:center; gap:8px; backdrop-filter:blur(10px); }
+    </style>
+</head>
+<body>
+    <canvas id="gameCanvas"></canvas>
+    
+    <div id="ui-layer">
+        <div id="main-menu">
+            <h1 class="menu-title">🪐 Planet Pop.io</h1>
+            <p class="menu-subtitle">Стань самой большой планетой! Поглощай, расти и доминируй.</p>
+            <div class="glass-panel">
+                <div class="skin-selector" id="skin-selector"></div>
+                <div class="input-group">
+                    <input type="text" id="nick-input" placeholder=" " maxlength="14" autocomplete="off">
+                    <label for="nick-input">Твой космический ник</label>
+                </div>
+                <button class="btn btn-primary" id="play-btn">🚀 В КОСМОС!</button>
+                <button class="btn btn-shop" id="shop-btn">🛒 Магазин</button>
+                <div class="balance-display">💎 <span id="balance-val">0</span></div>
+            </div>
+        </div>
+
+        <div id="hud">
+            <div class="hud-card"><span class="icon">📏</span> Масса: <span class="value" id="hud-mass">25</span></div>
+            <div class="hud-card"><span class="icon">🗡️</span> Убийства: <span class="value" id="hud-kills">0</span></div>
+        </div>
+
+        <div id="ab-bar">
+            <div class="ab-slot" id="ab-shield" onclick="UI.useAb('shield')"><span class="key">E</span><span class="icon">🛡️</span><div class="cd-overlay hidden"></div></div>
+            <div class="ab-slot" id="ab-dash" onclick="UI.useAb('dash')"><span class="key">Q</span><span class="icon">⚡</span><div class="cd-overlay hidden"></div></div>
+            <div class="ab-slot" id="ab-magnet" onclick="UI.useAb('magnet')"><span class="key">W</span><span class="icon">🧲</span><div class="cd-overlay hidden"></div></div>
+        </div>
+
+        <div id="mini"><canvas id="minimap-canvas"></canvas></div>
+
+        <div id="leaderboard">
+            <h3>🏆 Топ Галактики</h3>
+            <div id="lb-list"></div>
+        </div>
+
+        <div id="chat-container">
+            <div id="chat-messages"></div>
+            <div id="chat-input-wrap">
+                <input type="text" id="chat-input" placeholder="Напиши сообщение..." maxlength="120" autocomplete="off">
+                <button id="chat-send">➤</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="shop-modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>🛒 Космический Магазин</h2>
+                <button class="close-btn" id="close-shop">✕</button>
+            </div>
+            <div class="shop-grid" id="shop-grid"></div>
+        </div>
+    </div>
+
+    <div id="toast-container"></div>
+
+    <script src="https://cdn.socket.io/4.7.4/socket.io.min.js"></script>
+    <script>
+        'use strict';
+        const CFG = {
+            WORLD: { W: 8000, H: 8000 },
+            RENDER: { FPS: 60, CAM_SMOOTH: 0.08, ZOOM_SMOOTH: 0.05, GRID: 100 },
+            NET: { TICK_RATE: 30, INTERP_SPEED: 30 },
+            SKINS: {
+                earth: { name:'Земля', c1:'#3498db', c2:'#2980b9', price:0, ring:false, craters:0 },
+                mars: { name:'Марс', c1:'#e74c3c', c2:'#c0392b', price:150, ring:false, craters:3 },
+                jupiter: { name:'Юпитер', c1:'#d35400', c2:'#a04000', price:400, ring:false, craters:0 },
+                saturn: { name:'Сатурн', c1:'#f1c40f', c2:'#d4ac0d', price:600, ring:true, craters:0 },
+                moon: { name:'Луна', c1:'#ecf0f1', c2:'#bdc3c7', price:1000, ring:false, craters:4 },
+                neon: { name:'Неон', c1:'#00ffcc', c2:'#00997a', price:2000, ring:false, craters:0 }
+            }
+        };
+
+        const State = {
+            net: { socket: null, id: null },
+            render: {
+                canvas: null, ctx: null, miniCanvas: null, miniCtx: null,
+                w: 0, h: 0, dpr: 1,
+                cam: { x: 0, y: 0, scale: 1, tx: 0, ty: 0, ts: 1 },
+                mouse: { x: 0, y: 0 },
+                players: {}, foods: [], asteroids: [], pickups: [],
+                particles: [], stars: [], lastT: 0
+            },
+            local: {
+                bal: parseInt(localStorage.getItem('pp_bal')) || 0,
+                owned: JSON.parse(localStorage.getItem('pp_owned')) || ['earth'],
+                skin: localStorage.getItem('pp_cur') || 'earth',
+                nick: localStorage.getItem('pp_nick') || '',
+                set: { sound: true, parts: true, mini: true }
+            }
+        };
+
+        const U = {
+            lerp: (a,b,t) => a+(b-a)*t,
+            clamp: (v,min,max) => Math.max(min,Math.min(max,v)),
+            dist: (x1,y1,x2,y2) => Math.hypot(x2-x1,y2-y1),
+            rand: (min,max) => Math.random()*(max-min)+min,
+            esc: t => { const d=document.createElement('div'); d.textContent=t; return d.innerHTML; }
+        };
+
+        const Audio = {
+            ctx: null,
+            init() { if(!State.local.set.sound) return; try { this.ctx = new (window.AudioContext||window.webkitAudioContext)(); } catch(e){} },
+            play(type) {
+                if(!State.local.set.sound || !this.ctx) return;
+                if(this.ctx.state==='suspended') this.ctx.resume();
+                const o=this.ctx.createOscillator(), g=this.ctx.createGain();
+                o.connect(g); g.connect(this.ctx.destination);
+                const t=this.ctx.currentTime;
+                if(type==='click') { o.type='sine'; o.frequency.setValueAtTime(800,t); o.frequency.exponentialRampToValueAtTime(300,t+0.1); g.gain.setValueAtTime(0.1,t); g.gain.exponentialRampToValueAtTime(0.001,t+0.1); o.start(t); o.stop(t+0.1); }
+                else if(type==='pop') { o.type='sine'; o.frequency.setValueAtTime(1200,t); g.gain.setValueAtTime(0.05,t); g.gain.exponentialRampToValueAtTime(0.001,t+0.15); o.start(t); o.stop(t+0.15); }
+                else if(type==='eat') { o.type='triangle'; o.frequency.setValueAtTime(400,t); o.frequency.linearRampToValueAtTime(600,t+0.08); g.gain.setValueAtTime(0.08,t); g.gain.exponentialRampToValueAtTime(0.001,t+0.1); o.start(t); o.stop(t+0.1); }
+            }
+        };
+
+        const Net = {
+            init() {
+                State.net.socket = io({ transports: ['websocket','polling'], reconnectionAttempts: 5 });
+                const s = State.net.socket;
+                s.on('connect', () => UI.toast('✅ Подключено', 'success'));
+                s.on('disconnect', () => UI.toast('🔴 Связь потеряна', 'error'));
+                s.on('game:init', d => {
+                    State.net.id = d.id;
+                    Chat.history(d.chat||[]);
+                    UI.toast(`👋 Добро пожаловать, ${State.local.nick}!`, 'success');
+                    Audio.play('pop');
+                });
+                s.on('game:update', d => {
+                    // Sync Players
+                    for(const id in d.p) {
+                        const srv = d.p[id];
+                        let p = State.render.players[id];
+                        if(!p) {
+                            p = { px:srv.x, py:srv.y, cx:srv.x, cy:srv.y, alpha:1, r:srv.r, name:srv.n, skin:srv.sk, dead:srv.dead, bal:srv.bal, abs:srv.abs };
+                            State.render.players[id] = p;
+                        } else {
+                            if(p.dead && !srv.dead) { p.alpha = 1; p.dead = false; }
+                            if(!p.dead) {
+                                p.px = p.cx; p.py = p.cy;
+                                p.cx = srv.x; p.cy = srv.y;
+                                p.r = srv.r; p.name = srv.n; p.skin = srv.sk;
+                                p.bal = srv.bal; p.abs = srv.abs;
+                                p.alpha = 0;
+                            }
+                        }
+                    }
+                    for(const id in State.render.players) if(!d.p[id]) delete State.render.players[id];
+                    
+                    State.render.foods = d.f;
+                    State.render.asteroids = d.a;
+                    State.render.pickups = d.pups;
+                    
+                    const me = State.render.players[State.net.id];
+                    if(me && !me.dead) {
+                        document.getElementById('hud-mass').textContent = Math.floor(me.r);
+                        document.getElementById('hud-kills').textContent = me.kills||0;
+                        document.getElementById('balance-val').textContent = me.bal||0;
+                        UI.updateLB();
+                        UI.updateAbs(me.abs);
+                    }
+                });
+                s.on('chat:new', m => Chat.add(m));
+                s.on('chat:sys', m => Chat.add({...m, sys:true}));
+                s.on('pup:get', e => UI.toast(`✨ Получено: ${e.type==='shield'?'Щит':e.type==='dash'?'Рывок':'Магнит'}!`, 'success'));
+            },
+            sendInput() {
+                const me = State.render.players[State.net.id];
+                if(!me || me.dead) return;
+                const wx = me.cx + (State.render.mouse.x - State.render.w/2) / State.render.cam.scale;
+                const wy = me.cy + (State.render.mouse.y - State.render.h/2) / State.render.cam.scale;
+                State.net.socket.emit('input', { x: wx, y: wy });
+            },
+            useAb(type) {
+                if(State.net.socket && State.render.players[State.net.id] && !State.render.players[State.net.id].dead) {
+                    State.net.socket.emit('ability:use', type);
+                    Audio.play('click');
+                }
+            }
+        };
+
+        const Input = {
+            init() {
+                window.addEventListener('mousemove', e => { State.render.mouse.x = e.clientX; State.render.mouse.y = e.clientY; });
+                window.addEventListener('touchmove', e => { e.preventDefault(); State.render.mouse.x = e.touches[0].clientX; State.render.mouse.y = e.touches[0].clientY; }, {passive:false});
+                window.addEventListener('resize', () => Render.resize());
+                document.getElementById('chat-send').onclick = Chat.send;
+                document.getElementById('chat-input').onkeypress = e => { if(e.key==='Enter') Chat.send(); };
+                window.addEventListener('keydown', e => {
+                    if(e.key==='e'||e.key==='E') Net.useAb('shield');
+                    if(e.key==='q'||e.key==='Q') Net.useAb('dash');
+                    if(e.key==='w'||e.key==='W') Net.useAb('magnet');
+                });
+                setInterval(() => Net.sendInput(), 1000/CFG.NET.TICK_RATE);
+            }
+        };
+
+        const Render = {
+            init() {
+                State.render.canvas = document.getElementById('gameCanvas');
+                State.render.ctx = State.render.canvas.getContext('2d', {alpha:false});
+                State.render.miniCanvas = document.getElementById('minimap-canvas');
+                State.render.miniCtx = State.render.miniCanvas.getContext('2d');
+                this.resize();
+                State.render.stars = Array.from({length:250}, ()=>({x:U.rand(0,CFG.WORLD.W), y:U.rand(0,CFG.WORLD.H), s:U.rand(0.5,2.5), b:U.rand(0.2,0.8)}));
+            },
+            resize() {
+                State.render.w = window.innerWidth; State.render.h = window.innerHeight;
+                State.render.dpr = window.devicePixelRatio||1;
+                State.render.canvas.width = State.render.w*State.render.dpr; State.render.canvas.height = State.render.h*State.render.dpr;
+                State.render.canvas.style.width = State.render.w+'px'; State.render.canvas.style.height = State.render.h+'px';
+                State.render.ctx.scale(State.render.dpr, State.render.dpr);
+                State.render.miniCanvas.width = 150; State.render.miniCanvas.height = 150;
+            },
+            updateCam(dt) {
+                const me = State.render.players[State.net.id];
+                if(!me || me.dead) return;
+                State.render.cam.tx = me.cx;
+                State.render.cam.ty = me.cy;
+                State.render.cam.ts = U.clamp(35/me.r, 0.35, 1.1);
+                State.render.cam.x = U.lerp(State.render.cam.x, State.render.cam.tx, CFG.RENDER.CAM_SMOOTH);
+                State.render.cam.y = U.lerp(State.render.cam.y, State.render.cam.ty, CFG.RENDER.CAM_SMOOTH);
+                State.render.cam.scale = U.lerp(State.render.cam.scale, State.render.cam.ts, CFG.RENDER.ZOOM_SMOOTH);
+            },
+            draw() {
+                const ctx = State.render.ctx, cam = State.render.cam, w = State.render.w, h = State.render.h;
+                ctx.fillStyle = '#0b0f19'; ctx.fillRect(0,0,w,h);
+                
+                ctx.save(); ctx.translate(-cam.x*0.15, -cam.y*0.15);
+                for(const s of State.render.stars) { ctx.fillStyle=`rgba(255,255,255,${s.b+Math.sin(Date.now()*0.001)*0.2})`; ctx.beginPath(); ctx.arc(s.x,s.y,s.s,0,Math.PI*2); ctx.fill(); }
+                ctx.restore();
+
+                ctx.save(); ctx.translate(w/2, h/2); ctx.scale(cam.scale, cam.scale); ctx.translate(-cam.x, -cam.y);
+                
+                ctx.strokeStyle='rgba(255,255,255,0.04)'; ctx.lineWidth=1.5/cam.scale; ctx.beginPath();
+                for(let x=0;x<=CFG.WORLD.W;x+=CFG.RENDER.GRID){ctx.moveTo(x,0);ctx.lineTo(x,CFG.WORLD.H);}
+                for(let y=0;y<=CFG.WORLD.H;y+=CFG.RENDER.GRID){ctx.moveTo(0,y);ctx.lineTo(CFG.WORLD.W,y);}
+                ctx.stroke();
+                ctx.strokeStyle='rgba(255,107,129,0.35)'; ctx.lineWidth=6/cam.scale; ctx.strokeRect(0,0,CFG.WORLD.W,CFG.WORLD.H);
+
+                const t=Date.now()*0.003;
+                for(const f of State.render.foods) {
+                    ctx.beginPath(); ctx.arc(f.x,f.y,f.r*(1+Math.sin(t+f.x*0.01)*0.12),0,Math.PI*2);
+                    ctx.fillStyle=f.c; ctx.fill(); ctx.shadowColor=f.c; ctx.shadowBlur=8; ctx.fill(); ctx.shadowBlur=0;
+                }
+                for(const a of State.render.asteroids) {
+                    ctx.save(); ctx.translate(a.x,a.y); ctx.rotate(a.rot);
+                    ctx.beginPath(); for(let i=0;i<8;i++){const ang=(i/8)*Math.PI*2; const r=a.r*(0.85+Math.sin(i*2.7)*0.15); ctx.lineTo(Math.cos(ang)*r,Math.sin(ang)*r);}
+                    ctx.closePath(); ctx.fillStyle='#5a6268'; ctx.fill(); ctx.strokeStyle='#3d4144'; ctx.lineWidth=2.5/cam.scale; ctx.stroke(); ctx.restore();
+                }
+                for(const pup of State.render.pickups) {
+                    ctx.beginPath(); ctx.arc(pup.x,pup.y,18,0,Math.PI*2);
+                    ctx.fillStyle='rgba(0,0,0,0.6)'; ctx.fill();
+                    ctx.strokeStyle='#ffd32a'; ctx.lineWidth=2/cam.scale; ctx.stroke();
+                    ctx.fillStyle='#fff'; ctx.font=`bold ${14/cam.scale}px Nunito`; ctx.textAlign='center';
+                    ctx.fillText(pup.type==='shield'?'🛡️':pup.type==='dash'?'⚡':'', pup.x, pup.y+5/cam.scale);
+                }
+
+                const sorted = Object.values(State.render.players).sort((a,b)=>a.r-b.r);
+                for(const p of sorted) {
+                    if(p.dead) continue;
+                    const rx = U.lerp(p.px, p.cx, p.alpha);
+                    const ry = U.lerp(p.py, p.cy, p.alpha);
+                    this.drawPlanet(rx, ry, p.r, p.name, p.skin, p.id===State.net.id, p.abs);
+                }
+
+                for(let i=State.render.particles.length-1;i>=0;i--) {
+                    const pt=State.render.particles[i]; pt.x+=pt.vx; pt.y+=pt.vy; pt.life-=0.025; pt.vx*=0.94; pt.vy*=0.94;
+                    if(pt.life<=0){State.render.particles.splice(i,1);continue;}
+                    ctx.globalAlpha=pt.life; ctx.fillStyle=pt.c; ctx.beginPath(); ctx.arc(pt.x,pt.y,pt.size*pt.life,0,Math.PI*2); ctx.fill();
+                }
+                ctx.globalAlpha=1; ctx.restore();
+                this.drawMini();
+            },
+            drawPlanet(x,y,r,name,skin,isMe,abs) {
+                const ctx=State.render.ctx, cam=State.render.cam, sk=CFG.SKINS[skin]||CFG.SKINS.earth;
+                if(sk.ring){ctx.beginPath();ctx.ellipse(x,y,r*1.65,r*0.42,0.25,0,Math.PI*2);ctx.strokeStyle='rgba(255,255,255,0.45)';ctx.lineWidth=5/cam.scale;ctx.stroke();}
+                const g=ctx.createRadialGradient(x-r*0.35,y-r*0.35,r*0.1,x,y,r); g.addColorStop(0,sk.c1); g.addColorStop(1,sk.c2);
+                ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fillStyle=g;ctx.fill();
+                ctx.strokeStyle=isMe?'#fff':'rgba(0,0,0,0.25)';ctx.lineWidth=isMe?3.5/cam.scale:2/cam.scale;ctx.stroke();
+                ctx.beginPath();ctx.arc(x-r*0.35,y-r*0.35,r*0.22,0,Math.PI*2);ctx.fillStyle='rgba(255,255,255,0.35)';ctx.fill();
+                for(let i=0;i<sk.craters;i++){const cx=x+Math.sin(i*132.1)*0.6*r,cy=y+Math.cos(i*43.7)*0.6*r;ctx.beginPath();ctx.arc(cx,cy,r*0.11,0,Math.PI*2);ctx.fillStyle='rgba(0,0,0,0.12)';ctx.fill();}
+                const ey=y-r*0.1,ex=r*0.24,er=r*0.17;
+                ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(x-ex,ey,er,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.arc(x+ex,ey,er,0,Math.PI*2);ctx.fill();
+                ctx.fillStyle='#000';ctx.beginPath();ctx.arc(x-ex,ey+er*0.3,er*0.5,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.arc(x+ex,ey+er*0.3,er*0.5,0,Math.PI*2);ctx.fill();
+                ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(x-ex-er*0.15,ey+er*0.15,er*0.2,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.arc(x+ex-er*0.15,ey+er*0.15,er*0.2,0,Math.PI*2);ctx.fill();
+                ctx.beginPath();ctx.arc(x,ey+r*0.38,r*0.22,0,Math.PI);ctx.strokeStyle='#000';ctx.lineWidth=2/cam.scale;ctx.stroke();
+                ctx.fillStyle='#fff';ctx.font=`bold ${13+r*0.12}px Nunito`;ctx.textAlign='center';ctx.fillText(name,x,y+r+18);
+                
+                if(abs.shield.active) {
+                    ctx.beginPath(); ctx.arc(x,y,r+12,0,Math.PI*2);
+                    ctx.strokeStyle='rgba(112,161,255,0.8)'; ctx.lineWidth=3/cam.scale; ctx.setLineDash([6/cam.scale, 4/cam.scale]); ctx.stroke(); ctx.setLineDash([]);
+                }
+            },
+            drawMini() {
+                if(!State.local.set.mini) return;
+                const ctx=State.render.miniCtx, w=150, h=150; ctx.clearRect(0,0,w,h); ctx.fillStyle='rgba(0,0,0,0.6)'; ctx.fillRect(0,0,w,h);
+                const sx=w/CFG.WORLD.W, sy=h/CFG.WORLD.H, me=State.render.players[State.net.id]; if(!me) return;
+                ctx.fillStyle='rgba(255,255,255,0.2)'; for(let i=0;i<State.render.foods.length;i+=10){const f=State.render.foods[i]; ctx.fillRect(f.x*sx,f.y*sy,1.5,1.5);}
+                for(const id in State.render.players){const p=State.render.players[id]; if(p.dead) continue; ctx.fillStyle=id===State.net.id?'#fff':'#ff6b81'; ctx.beginPath(); ctx.arc(p.cx*sx,p.cy*sy,id===State.net.id?4:2,0,Math.PI*2); ctx.fill();}
+                for(const pup of State.render.pickups){ctx.fillStyle='#ffd32a'; ctx.beginPath(); ctx.arc(pup.x*sx,pup.y*sy,2.5,0,Math.PI*2); ctx.fill();}
+                const vw=(State.render.w/State.render.cam.scale)*sx, vh=(State.render.h/State.render.cam.scale)*sy;
+                ctx.strokeStyle='rgba(255,255,255,0.6)'; ctx.lineWidth=1.5; ctx.strokeRect(me.cx*sx-vw/2,me.cy*sy-vh/2,vw,vh);
+            },
+            spawnParts(x,y,n,c){if(!State.local.set.parts)return; if(State.render.particles.length>250)State.render.particles.splice(0,n); for(let i=0;i<n;i++)State.render.particles.push({x,y,vx:U.rand(-4,4),vy:U.rand(-4,4),life:1,color:c,size:U.rand(2,5)});}
+        };
+
+        const UI = {
+            init() {
+                const ss=document.getElementById('skin-selector'); ss.innerHTML='';
+                for(const k in CFG.SKINS){
+                    const s=CFG.SKINS[k], b=document.createElement('div');
+                    b.className=`skin-btn ${State.local.skin===k?'active':''} ${!State.local.owned.includes(k)?'locked':''}`;
+                    b.style.background=`linear-gradient(135deg,${s.c1},${s.c2})`;
+                    if(!State.local.owned.includes(k))b.innerHTML='<span style="font-size:18px">🔒</span>';
+                    b.onclick=()=>{if(State.local.owned.includes(k)){State.local.skin=k;localStorage.setItem('pp_cur',k);ss.querySelectorAll('.skin-btn').forEach(x=>x.classList.remove('active'));b.classList.add('active');Audio.play('click');}};
+                    ss.appendChild(b);
+                }
+                document.getElementById('balance-val').textContent=State.local.bal;
+                document.getElementById('nick-input').value=State.local.nick;
+                document.getElementById('play-btn').onclick=()=>this.start();
+                document.getElementById('shop-btn').onclick=()=>{this.renderShop();document.getElementById('shop-modal').style.display='flex';Audio.play('click');};
+                document.getElementById('close-shop').onclick=()=>document.getElementById('shop-modal').style.display='none';
+            },
+            renderShop() {
+                const g=document.getElementById('shop-grid'); g.innerHTML='';
+                for(const k in CFG.SKINS){
+                    const s=CFG.SKINS[k],own=State.local.owned.includes(k),can=State.local.bal>=s.price;
+                    const el=document.createElement('div'); el.className=`shop-item ${own?'owned':''}`;
+                    el.innerHTML=`<div class="preview" style="background:linear-gradient(135deg,${s.c1},${s.c2})"></div><div class="name">${s.name}</div><div class="price">${own?'✅ Куплено':`${s.price} 💎`}</div><button class="buy-btn" ${own||!can?'disabled':''} onclick="Shop.buy('${k}')">${own?'Выбрать':'Купить'}</button>`;
+                    g.appendChild(el);
+                }
+            },
+            start() {
+                const n=document.getElementById('nick-input').value.trim(); if(!n)return this.toast('⚠️ Введи ник!','error');
+                State.local.nick=n; localStorage.setItem('pp_nick',n);
+                document.getElementById('main-menu').classList.add('hidden');
+                document.getElementById('hud').style.display='flex';
+                document.getElementById('ab-bar').style.display='flex';
+                document.getElementById('chat-container').style.display='flex';
+                document.getElementById('leaderboard').style.display='block';
+                document.getElementById('mini').style.display=State.local.set.mini?'block':'none';
+                State.net.socket.emit('player:join',{name:n,skin:State.local.skin,balance:State.local.bal});
+                Audio.init(); Audio.play('pop');
+            },
+            updateLB() {
+                const list=document.getElementById('lb-list');
+                const sorted=Object.values(State.render.players).filter(p=>!p.dead).sort((a,b)=>b.r-a.r).slice(0,6);
+                list.innerHTML=sorted.map((p,i)=>`<div class="lb-item ${p.id===State.net.id?'me':''}"><span style="width:26px;text-align:center;opacity:0.7">${i+1}.</span><span>${U.esc(p.name)}</span><span>${Math.floor(p.r)}</span></div>`).join('');
+            },
+            updateAbs(abs) {
+                const now = Date.now();
+                ['shield','dash','magnet'].forEach(type => {
+                    const slot = document.getElementById(`ab-${type}`);
+                    const cd = slot.querySelector('.cd-overlay');
+                    const a = abs[type];
+                    slot.classList.toggle('active', a.active);
+                    if(a.active && a.end > now) {
+                        slot.classList.remove('ready');
+                        cd.classList.remove('hidden');
+                        cd.textContent = Math.ceil((a.end - now)/1000) + 's';
+                    } else if(!a.active) {
+                        slot.classList.add('ready');
+                        cd.classList.add('hidden');
+                    }
+                });
+            },
+            toast(m,t='info'){const c=document.getElementById('toast-container'),d=document.createElement('div');d.className='toast';d.innerHTML=m;c.appendChild(d);setTimeout(()=>d.remove(),3000);},
+            useAb(type) { Net.useAb(type); }
+        };
+
+        const Shop = {
+            buy(k) {
+                const s=CFG.SKINS[k];
+                if(State.local.owned.includes(k)){State.local.skin=k;localStorage.setItem('pp_cur',k);UI.toast(`✨ Выбран: ${s.name}`,'success');document.getElementById('shop-modal').style.display='none';return;}
+                if(State.local.bal>=s.price){
+                    State.local.bal-=s.price; State.local.owned.push(k); State.local.skin=k;
+                    localStorage.setItem('pp_bal',State.local.bal); localStorage.setItem('pp_owned',JSON.stringify(State.local.owned)); localStorage.setItem('pp_cur',k);
+                    document.getElementById('balance-val').textContent=State.local.bal;
+                    UI.init(); UI.renderShop(); UI.toast(`🎉 Куплено: ${s.name}!`,'success'); Audio.play('pop');
+                } else UI.toast('💸 Не хватает кристаллов!','error');
+            }
+        };
+
+        const Chat = {
+            history(arr){const c=document.getElementById('chat-messages');c.innerHTML='';arr.forEach(m=>this.add(m,false));},
+            add(m,anim=true){
+                const c=document.getElementById('chat-messages'),d=document.createElement('div');
+                d.className=`chat-msg ${m.sys?'system':''} ${m.type==='error'?'error':''} ${m.type==='success'?'success':''}`;
+                if(!anim)d.style.animation='none';
+                d.innerHTML=m.sys?m.t:`<span style="font-weight:800;color:${m.c||'#fff'}">${U.esc(m.n)}</span>: ${U.esc(m.t)} <span style="font-size:10px;color:var(--text-muted);float:right">${m.tm||new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}</span>`;
+                c.appendChild(d); c.scrollTop=c.scrollHeight; while(c.children.length>60)c.removeChild(c.firstChild);
+            },
+            send(){const i=document.getElementById('chat-input'),t=i.value.trim();if(!t)return;State.net.socket.emit('chat:send',{t});i.value='';}
+        };
+
+        window.addEventListener('DOMContentLoaded', () => {
+            Render.init(); Input.init(); UI.init(); Net.init();
+            requestAnimationFrame(loop);
+        });
+
+        function loop(ts) {
+            const dt = Math.min((ts - State.render.lastT)/1000, 0.05);
+            State.render.lastT = ts;
+            for(const id in State.render.players) {
+                const p = State.render.players[id];
+                if(!p.dead) p.alpha = Math.min(1, p.alpha + dt * CFG.NET.INTERP_SPEED);
+            }
+            Render.updateCam(dt);
+            Render.draw();
+            requestAnimationFrame(loop);
+        }
+    </script>
+</body>
+</html>
